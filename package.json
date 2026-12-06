@@ -1,0 +1,22 @@
+{
+  "name": "xo-server-auth-proxy",
+  "version": "0.1.0",
+  "description": "Trusted reverse-proxy authentication for Xen Orchestra",
+  "license": "AGPL-3.0-or-later",
+  "main": "src/index.js",
+  "files": ["src/"],
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": ["authentication", "proxy", "oidc", "xen-orchestra", "xo-server"],
+  "scripts": {
+    "test": "node --test"
+  },
+  "dependencies": {
+    "passport-strategy": "^1.0.0"
+  },
+  "devDependencies": {
+    "ajv": "^8.20.0",
+    "passport": "^0.7.0"
+  }
+}
