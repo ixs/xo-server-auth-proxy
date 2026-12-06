@@ -33,11 +33,8 @@ check is defense in depth, **not** proof that a request was authenticated.
   configured `OIDCAuthNHeader` and its claim prefix on protected paths; verify
   the behavior of your installed version and complete proxy chain. Avoid an
   empty claim prefix.
-- Set XO's `authentication.mergeProvidersUsers = false`. The plugin refuses
-  to load or authenticate if it is not explicitly false. A conflicting username
-  then fails instead of attaching a proxy identity to an existing account.
-  Migrate accounts deliberately; preserve a separately managed administrative
-  recovery procedure.
+- Conflicting usernames are merged according to XO's 
+  `authentication.mergeProvidersUsers = false`.
 - The header identity must uniquely and permanently identify a person within
   this deployment. Never reassign it. The default mod_auth_openidc `sub@`
   uses the OIDC subject with the issuer appended. For a single IdP, keep its
