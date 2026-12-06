@@ -33,11 +33,11 @@ check is defense in depth, **not** proof that a request was authenticated.
   configured `OIDCAuthNHeader` and its claim prefix on protected paths; verify
   the behavior of your installed version and complete proxy chain. Avoid an
   empty claim prefix.
-- Set XO's `authentication.mergeProvidersUsers = false`. The plugin refuses
-  to load or authenticate if it is not explicitly false. A conflicting username
-  then fails instead of attaching a proxy identity to an existing account.
-  Migrate accounts deliberately; preserve a separately managed administrative
-  recovery procedure.
+- Username conflicts are handled by XO's `authentication.mergeProvidersUsers`
+  setting. When it is enabled (XO's default), a proxy identity whose username
+  matches an existing XO user, including an administrator, is attached to that
+  account. Only rely on this if the IdP is trusted to assert those usernames.
+  Set it to `false` to make conflicting usernames fail instead.
 - The header identity must uniquely and permanently identify a person within
   this deployment. Never reassign it. The default mod_auth_openidc `sub@`
   uses the OIDC subject with the issuer appended. For a single IdP, keep its
@@ -83,15 +83,8 @@ directory if needed. Restart XO. Appliance-managed XOA installations may
 overwrite manual changes on upgrade; verify the supported installation and
 upgrade procedure for your XOA version.
 
-In XO's configuration file, set the following, merging with any existing
-`[authentication]` section:
-
-```toml
-[authentication]
-mergeProvidersUsers = false
-```
-
-Restart XO. Configure and enable `auth-proxy` in XO's plugin settings. Set
+Optionally set `mergeProvidersUsers` in XO's `[authentication]` section as
+described above, then restart XO. Configure and enable `auth-proxy` in XO's plugin settings. Set
 `trustedProxyAddress` to the **immediate TCP peer address seen by XO**, not a
 browser IP or an `X-Forwarded-For` value. Only a single literal IPv4 or IPv6
 address is supported; IPv4-mapped IPv6 connections are matched. Multiple
@@ -108,7 +101,6 @@ Only after confirming that it works, add:
 
 ```toml
 [authentication]
-mergeProvidersUsers = false
 defaultSignInPage = '/signin/proxy'
 ```
 

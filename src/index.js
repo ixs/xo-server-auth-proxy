@@ -136,17 +136,10 @@ class AuthProxy {
     this._conf = { identityHeader, usernameHeader, usernameEncoding, proxyLogoutUrl: conf.proxyLogoutUrl, trustedPeers }
   }
 
-  _checkMergeDisabled() {
-    if (this._xo.config.get('authentication.mergeProvidersUsers') !== false) {
-      throw new Error('Set authentication.mergeProvidersUsers = false before enabling proxy authentication')
-    }
-  }
-
   async load() {
     if (this._conf === undefined) {
       throw new Error('Proxy authentication is not configured')
     }
-    this._checkMergeDisabled()
     const unregisterHttpHandler = await this._xo.registerHttpRequestHandler('/signout', this._handleSignOut)
     try {
       const unregisterPassportStrategy = this._xo.registerPassportStrategy(new ProxyStrategy(this), {
@@ -169,7 +162,6 @@ class AuthProxy {
   }
 
   async authenticate(req) {
-    this._checkMergeDisabled()
     const { identityHeader, usernameHeader, usernameEncoding, trustedPeers } = this._conf
     const address = req.socket?.remoteAddress
     const version = isIP(address)
