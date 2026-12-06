@@ -44,19 +44,26 @@ check is defense in depth, **not** proof that a request was authenticated.
   issuer, client and subject mapping stable; changing any may produce different
   users. XO user names must also be unique.
 
-**Sessions are not identity-bound to Apache.** After sign-in XO issues its own
+**XO and Apache maintain separate sessions.** After sign-in XO issues its own
 bearer token. The plugin runs when XO invokes `/signin/proxy`, not on every
 request or WebSocket message. XO does not compare an existing token's user to
 Apache's current identity. A browser that changes IdP accounts while retaining
 an XO token, or an authenticated person possessing someone else's XO token,
-may therefore act as the token's XO user. Do not use shared browsers and treat
-XO tokens as secrets. Apache blocks new requests after its session ends, but
-existing WebSockets can remain open, and proxy logout does not revoke XO
-tokens. XO sign-out does not sign out of Apache or the IdP, so it may sign in
-again immediately. Use short XO and proxy session lifetimes, revoke XO tokens
-on account removal or compromise, and terminate active connections as part of
-revocation. These measures do not make identity binding or immediate
-revocation automatic.
+may therefore act as the token's XO user. Do not use shared browser profiles
+and treat XO tokens as secrets.
+
+On XO 6, this plugin handles XO's `/signout` route: it revokes the current XO
+token, clears the token cookie and redirects to the configured Apache logout
+URL. This ends the Apache session. Whether the identity-provider session also
+ends depends on mod_auth_openidc's and the IdP's logout configuration. On XO 5,
+the web client performs logout locally by deleting its cookie, without making
+a request to the server. A plugin cannot reliably detect that action or end the
+proxy session, so use XO 6 if logout must end the Apache session.
+
+Apache blocks new requests after its session ends, but already authenticated
+WebSockets can remain open until disconnected. Configure short XO and proxy
+session lifetimes, revoke XO tokens on account removal or compromise, and
+terminate active connections as part of incident response.
 
 XO may require its own OTP if it is enabled on the account; this plugin does
 not bypass it. To avoid a second prompt, rely on MFA at the IdP and do not
@@ -88,7 +95,12 @@ Restart XO. Configure and enable `auth-proxy` in XO's plugin settings. Set
 `trustedProxyAddress` to the **immediate TCP peer address seen by XO**, not a
 browser IP or an `X-Forwarded-For` value. Only a single literal IPv4 or IPv6
 address is supported; IPv4-mapped IPv6 connections are matched. Multiple
-proxies require a single trusted final hop.
+proxies require a single trusted final hop. Set `proxyLogoutUrl` to the local
+mod_auth_openidc logout URL, including an encoded post-logout return URL, for
+example `/redirect_uri?logout=https%3A%2F%2Fxo.example.com%2F`. The return URL
+must be allowed by your IdP/mod_auth_openidc configuration. The plugin accepts
+only a local path to avoid turning the XO logout endpoint into an open
+redirect.
 
 Keep the XO default sign-in page while testing. With the proxy protecting the
 route, visit `/signin/proxy` and verify the resulting XO user and permissions.
@@ -116,6 +128,7 @@ OIDCAuthNHeader X-Remote-User
 OIDCPassClaimsAs headers
 OIDCPassAccessToken Off
 OIDCPassRefreshToken Off
+OIDCRedirectURI https://xo.example.com/redirect_uri
 
 <Location />
     AuthType openid-connect
@@ -129,8 +142,11 @@ ProxyPassReverse / http://127.0.0.1:8080/
 
 `upgrade=websocket` requires a compatible `mod_proxy_http` (Apache 2.4.47 or
 later); older installations need an appropriate WebSocket proxy configuration.
-The address and port are examples. Verify `OIDCAuthNHeader` and request-header
-scrubbing support on your mod_auth_openidc version.
+The address and port are examples. Configure `OIDCRedirectURI` to match the
+logout route used by your installed mod_auth_openidc version; the example
+`proxyLogoutUrl` assumes that URI is `/redirect_uri`. Verify
+`OIDCAuthNHeader` and request-header scrubbing support on your mod_auth_openidc
+version.
 
 `REMOTE_USER` is an Apache request variable, not an automatically forwarded
 HTTP header. `OIDCAuthNHeader` explicitly adds `X-Remote-User`, the default

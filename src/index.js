@@ -35,8 +35,15 @@ exports.configurationSchema = {
       enum: ['plain', 'base64url'],
       default: 'plain',
     },
+    proxyLogoutUrl: {
+      title: 'Proxy logout URL',
+      description:
+        'Local Apache mod_auth_openidc logout URL. Configure it to end the proxy session and return to XO after logout.',
+      type: 'string',
+      pattern: '^/(?!/)[^\\s\\\\#]*$',
+    },
   },
-  required: ['trustedProxyAddress'],
+  required: ['trustedProxyAddress', 'proxyLogoutUrl'],
 }
 
 function assertSafeValue(value, label) {
@@ -117,10 +124,16 @@ class AuthProxy {
     if (usernameHeader === undefined && usernameEncoding !== 'plain') {
       throw new Error('usernameEncoding requires usernameHeader')
     }
+    if (
+      typeof conf.proxyLogoutUrl !== 'string' ||
+      !/^\/(?!\/)[^\u0000-\u0020\\#]*$/.test(conf.proxyLogoutUrl)
+    ) {
+      throw new Error('proxyLogoutUrl must be a local absolute path without a fragment')
+    }
 
     const trustedPeers = new BlockList()
     trustedPeers.addAddress(conf.trustedProxyAddress, version === 4 ? 'ipv4' : 'ipv6')
-    this._conf = { identityHeader, usernameHeader, usernameEncoding, trustedPeers }
+    this._conf = { identityHeader, usernameHeader, usernameEncoding, proxyLogoutUrl: conf.proxyLogoutUrl, trustedPeers }
   }
 
   _checkMergeDisabled() {
@@ -129,15 +142,25 @@ class AuthProxy {
     }
   }
 
-  load() {
+  async load() {
     if (this._conf === undefined) {
       throw new Error('Proxy authentication is not configured')
     }
     this._checkMergeDisabled()
-    this._unregister = this._xo.registerPassportStrategy(new ProxyStrategy(this), {
-      name: PROVIDER,
-      label: 'Trusted proxy',
-    })
+    const unregisterHttpHandler = await this._xo.registerHttpRequestHandler('/signout', this._handleSignOut)
+    try {
+      const unregisterPassportStrategy = this._xo.registerPassportStrategy(new ProxyStrategy(this), {
+        name: PROVIDER,
+        label: 'Trusted proxy',
+      })
+      this._unregister = () => {
+        unregisterPassportStrategy()
+        unregisterHttpHandler()
+      }
+    } catch (error) {
+      unregisterHttpHandler()
+      throw error
+    }
   }
 
   unload() {
@@ -168,6 +191,23 @@ class AuthProxy {
     }
 
     return this._xo.registerUser2(PROVIDER, { user: { id, name } })
+  }
+
+  _handleSignOut = async (req, res) => {
+    if (req.method !== 'GET') {
+      res.setHeader('Allow', 'GET')
+      res.statusCode = 405
+      res.end()
+      return
+    }
+
+    const tokenId = req.cookies?.token
+    if (typeof tokenId === 'string' && (await this._xo.isValidAuthenticationToken(tokenId))) {
+      await this._xo.deleteAuthenticationToken(tokenId)
+    }
+
+    res.clearCookie('token', this._xo.config.get('http.cookies') ?? {})
+    res.redirect(303, this._conf.proxyLogoutUrl)
   }
 }
 
