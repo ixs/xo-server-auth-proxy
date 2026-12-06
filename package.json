@@ -3,6 +3,12 @@
   "version": "0.1.0",
   "description": "Trusted reverse-proxy authentication for Xen Orchestra",
   "license": "AGPL-3.0-or-later",
+  "homepage": "https://github.com/ixs/xo-server-auth-proxy",
+  "bugs": "https://github.com/ixs/xo-server-auth-proxy/issues",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ixs/xo-server-auth-proxy.git"
+  },
   "main": "src/index.js",
   "files": ["src/"],
   "engines": {
@@ -17,6 +23,6 @@
   },
   "devDependencies": {
     "ajv": "^8.20.0",
-    "passport": "^0.7.0"
+    "passport": "^0.6.0"
   }
 }

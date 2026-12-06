@@ -9,6 +9,9 @@ group synchronization.
 **Status:** This plugin targets the XO upstream Passport and `registerUser2`
 interfaces. It has not been tested with a specific XOA release. Test it on a
 non-production instance before deployment, and verify it after XO updates.
+Its factory, configuration schema, Passport registration, cleanup and user
+registration follow the upstream XO authentication plugins; like the upstream
+OIDC plugin, it uses CommonJS without a separate build step.
 
 ## Security requirements and limitations
 
