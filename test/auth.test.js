@@ -128,20 +128,13 @@ test('decodes an explicitly configured base64url username claim', async () => {
   assert.equal(h.state.registrations.length, 1)
 })
 
-test('requires XO automatic provider merging to be disabled', async () => {
+test('defers username conflict handling to XO automatic provider merging', async () => {
   const h = harness()
-  h.plugin.configure({
-    trustedProxyAddress: '127.0.0.1',
-    proxyLogoutUrl: '/redirect_uri?logout=https%3A%2F%2Fxo.example.test%2F',
-  })
   h.state.merge = true
-  await assert.rejects(h.plugin.load(), /mergeProvidersUsers/)
-  assert.equal(h.state.strategies.length, 0)
-  h.state.merge = false
-  await h.plugin.load()
-  h.state.merge = true
-  await assert.rejects(h.plugin.authenticate(request()), /mergeProvidersUsers/)
-  assert.equal(h.state.registrations.length, 0)
+  await setup(h)
+  assert.equal(h.state.strategies.length, 1)
+  assert.deepEqual(await h.plugin.authenticate(request()), { id: 'xo-1' })
+  assert.equal(h.state.registrations.length, 1)
 })
 
 test('propagates XO registration failures and preserves configuration on invalid updates', async () => {
